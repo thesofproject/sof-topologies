@@ -12,6 +12,7 @@ ALSA topology files describe the audio DSP graph (pipelines, widgets, routes, DA
 | :--- | :--- |
 | [`topology1/`](topology1/README.md) | Legacy (v1) `m4`-based IPC3 topology sources (`i.MX8`, `i.MX8MP`, `i.MX8ULP`, `i.MX93`, `i.MX95`, `MediaTek MT8186/8188/8195/8196/8365`, `AMD ACP`, `CAVS nocodec`) |
 | [`topology2/`](topology2/README.md) | Class-based (v2) `alsatplg -p` IPC4 & IPC3 topology sources (`Intel CAVS 2.5`, `ACE 1.x/2.x/3.x/4.x`, `HDA generic`, `SDCA generic`, `i.MX8`, `CHT`, and `sof-testbench4` development/benchmark graphs) |
+| [`validator/`](validator/README.md) | Offline IPC4 topology binary validator and kernel token schema checker (`tplg_validate.py`) |
 | [`test/topology/`](test/topology/) | Automated component, SSP, and DMIC test topology matrix (`tplg-build.sh`) |
 | [`include/kernel/abi.h`](include/kernel/abi.h) | Standalone SOF ABI version header used when generating topology manifests |
 | [`tools/`](tools/) | Topology developer tools: [`tplgtool2.py`](tools/tplgtool2.py) (binary `.tplg` parser/graph dumper) and [`pretty-macro.sh`](tools/pretty-macro.sh) |
