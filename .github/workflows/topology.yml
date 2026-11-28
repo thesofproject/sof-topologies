@@ -25,7 +25,7 @@ jobs:
           sudo apt-get update
           sudo apt-get -y install ninja-build cmake m4 \
             automake autoconf libtool gettext libasound2-dev \
-            pkg-config python3-construct rpm cpio fakeroot
+            pkg-config python3-construct python3-pytest rpm cpio fakeroot
 
       - name: Install autoconf 2.72
         run: |

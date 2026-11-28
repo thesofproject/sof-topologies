@@ -4,7 +4,8 @@
 
 """Integration tests against real topology2 sources and a kernel tree.
 
-ALSATPLG selects the alsatplg binary (default: SOF tools/bin or PATH),
+ALSATPLG selects the alsatplg binary (default: workspace tools/bin or PATH),
+SOF_ABI_HEADER / SOF_ROOT selects the ABI header (default: repo include/kernel/abi.h),
 KERNEL_TREE a Linux tree for the token schema drift check.
 """
 
@@ -20,28 +21,50 @@ import checks
 from tplgparse import model
 
 VALIDATOR = pathlib.Path(__file__).resolve().parents[1]
-TOPOLOGY2 = VALIDATOR.parent / "topology2"
-SOF_ROOT = VALIDATOR.parents[2]
+REPO_ROOT = VALIDATOR.parent
+TOPOLOGY2 = REPO_ROOT / "topology2"
 
 
 def alsatplg():
-    for cand in (os.environ.get("ALSATPLG"), SOF_ROOT.parent / "tools/bin/alsatplg",
-                 shutil.which("alsatplg")):
+    workspace = os.environ.get("SOF_WORKSPACE")
+    candidates = [
+        os.environ.get("ALSATPLG"),
+        os.environ.get("ALSATPLG_CMD"),
+        pathlib.Path(workspace) / "tools/bin/alsatplg" if workspace else None,
+        REPO_ROOT.parent / "tools/bin/alsatplg",
+        shutil.which("alsatplg"),
+    ]
+    for cand in candidates:
         if cand and os.access(cand, os.X_OK):
             return str(cand)
     return None
+
+
+def abi_source():
+    for candidate in (os.environ.get("SOF_ABI_HEADER"), os.environ.get("SOF_ROOT")):
+        if candidate and pathlib.Path(candidate).exists():
+            return candidate
+    sib_sof = REPO_ROOT.parent / "sof"
+    if (sib_sof / "src/include/kernel/abi.h").is_file():
+        return str(sib_sof)
+    return str(REPO_ROOT)
 
 
 def build_topology(tmp_path, conf, defines):
     tool = alsatplg()
     if tool is None:
         pytest.skip("alsatplg not found")
-    abi = subprocess.run(["bash", str(TOPOLOGY2 / "get_abi.sh"), str(SOF_ROOT), "ipc4"],
+    abi = subprocess.run(["bash", str(TOPOLOGY2 / "get_abi.sh"), abi_source(), "ipc4"],
                          check=True, capture_output=True).stdout
     src = tmp_path / "in.conf"
     src.write_bytes(abi + (TOPOLOGY2 / conf).read_bytes())
     out = tmp_path / "out.tplg"
     env = dict(os.environ, ALSA_CONFIG_DIR=str(TOPOLOGY2))
+    lib_dir = pathlib.Path(tool).resolve().parent.parent / "lib"
+    if lib_dir.is_dir():
+        ld_prev = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = f"{lib_dir}:{ld_prev}" if ld_prev else str(lib_dir)
+        env.setdefault("ALSA_TOPOLOGY_PLUGIN_DIR", str(lib_dir / "alsa-topology"))
     subprocess.run([tool, "-I", str(TOPOLOGY2) + "/", "-D", defines, "-p", "-c", str(src),
                     "-o", str(out)], env=env, check=True, capture_output=True, cwd=tmp_path)
     return out

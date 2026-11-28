@@ -1,4 +1,4 @@
-# Topology validator (`tools/topology/validator`)
+# Topology validator (`validator/`)
 
 `tplg_validate.py` checks SOF IPC4 topology binaries (`.tplg`) offline, without
 target hardware. It parses the binary and repeats what the Linux SOF driver
@@ -9,7 +9,7 @@ and still exits successfully.
 
 ```bash
 # check topologies, print errors and warnings
-tplg_validate.py build_tools/topology/topology2/production/sof-mtl-rt711-4ch.tplg
+validator/tplg_validate.py build/topology2/production/sof-mtl-rt711-4ch.tplg
 
 # also print informational findings, check core IDs against a 5 core DSP
 tplg_validate.py -v --num-cores 5 *.tplg
@@ -30,7 +30,7 @@ and the `construct` module (`python3-construct`) are required.
 
 ## Build integration
 
-`add_alsatplg2_command` in `tools/topology/CMakeLists.txt` runs the validator
+`add_alsatplg2_command` in `cmake/alsatplg.cmake` runs the validator
 after `alsatplg` for every topology v2 target, unless configured with
 `-DTPLG_VALIDATE=OFF` or `construct` is missing. A successful check writes a
 `<topology>.tplg.validated` stamp file. An error fails the target and leaves no
@@ -179,6 +179,6 @@ tests/                  pytest suite; tplgbuild.py builds test topologies
 known-issues.txt        waived errors
 ```
 
-Run the tests with `pytest tools/topology/validator/tests`. Set `ALSATPLG`
+Run the tests with `pytest validator/tests`. Set `ALSATPLG`
 to select the `alsatplg` binary for the integration tests and `KERNEL_TREE`
 to include the schema drift check.
