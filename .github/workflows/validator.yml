@@ -1,0 +1,86 @@
+---
+name: SOF Topology Validator
+
+# yamllint disable-line rule:truthy
+on: [pull_request, push, workflow_dispatch, workflow_call]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.event_name }}-\
+          ${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
+  cancel-in-progress: true
+
+jobs:
+  validator-unit-and-schema:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: sof-topologies
+
+      - name: Install Python test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install python3-construct python3-pytest
+
+      - name: Cross-check topology2 tokens against kernel schema (advisory)
+        continue-on-error: true
+        run: |
+          python3 sof-topologies/validator/schema/check_tokens_conf.py -v
+
+      - name: Run validator unit tests
+        run: |
+          pytest -v sof-topologies/validator/tests
+
+  validator-integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: sof-topologies
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install ninja-build cmake m4 \
+            automake autoconf libtool gettext libasound2-dev \
+            pkg-config python3-construct python3-pytest
+
+      - name: Install autoconf 2.72
+        run: |
+          cd "${GITHUB_WORKSPACE}"
+          wget -q https://ftp.gnu.org/gnu/autoconf/autoconf-2.72.tar.gz
+          tar xf autoconf-2.72.tar.gz
+          cd autoconf-2.72
+          ./configure --prefix=/usr/local
+          make -j"$(nproc)"
+          sudo make install
+          hash -r
+
+      - name: Build ALSA lib & utils (alsatplg)
+        run: |
+          SOF_WORKSPACE="${GITHUB_WORKSPACE}" ./sof-topologies/scripts/build-alsa-tools.sh
+
+      - name: Run validator pytest suite (with alsatplg)
+        env:
+          ALSATPLG: ${{ github.workspace }}/tools/bin/alsatplg
+        run: |
+          pytest -v sof-topologies/validator/tests
+
+      - name: Build & validate all topology2 binaries (TPLG_VALIDATE=ON)
+        run: |
+          cmake -GNinja -S "${GITHUB_WORKSPACE}/sof-topologies" \
+            -B "${GITHUB_WORKSPACE}/build-validate" \
+            -DALSATPLG_CMD="${GITHUB_WORKSPACE}/tools/bin/alsatplg" \
+            -DBUILD_TOPOLOGY1=OFF \
+            -DBUILD_TOPOLOGY2=ON \
+            -DBUILD_DEV_TOPOLOGIES=ON \
+            -DTPLG_VALIDATE=ON
+          cmake --build "${GITHUB_WORKSPACE}/build-validate" --target topologies2 -j"$(nproc)"
+          find "${GITHUB_WORKSPACE}/build-validate/topology2/production" \
+               "${GITHUB_WORKSPACE}/build-validate/topology2/development" \
+               -maxdepth 1 -name "*.tplg" -print0 \
+            | xargs -0 python3 "${GITHUB_WORKSPACE}/sof-topologies/validator/tplg_validate.py" \
+              --waivers "${GITHUB_WORKSPACE}/sof-topologies/validator/known-issues.txt"

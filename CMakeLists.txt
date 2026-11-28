@@ -220,6 +220,25 @@ if(Python3_Interpreter_FOUND)
 			)
 		endif()
 	endif()
+	execute_process(
+		COMMAND ${Python3_EXECUTABLE} -c "import construct"
+		RESULT_VARIABLE _validator_construct_ok
+		OUTPUT_QUIET ERROR_QUIET
+	)
+	if(_validator_construct_ok EQUAL 0)
+		execute_process(
+			COMMAND ${Python3_EXECUTABLE} -m pytest --version
+			RESULT_VARIABLE _validator_pytest_ok
+			OUTPUT_QUIET ERROR_QUIET
+		)
+		if(_validator_pytest_ok EQUAL 0)
+			add_test(
+				NAME validate_validator_suite
+				COMMAND ${CMAKE_COMMAND} -E env "ALSATPLG=${ALSATPLG_CMD}"
+				        ${Python3_EXECUTABLE} -m pytest "${PROJECT_SOURCE_DIR}/validator/tests"
+			)
+		endif()
+	endif()
 	add_test(
 		NAME validate_packages
 		COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/validate-package.py"
