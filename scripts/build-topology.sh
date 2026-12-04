@@ -39,13 +39,15 @@ reconfigure_build()
 	mkdir -p "$BUILD_TPLG_DIR"
 
 	cmake -GNinja -S "$SOF_TOPOLOGY_REPO" -B "$BUILD_TPLG_DIR" \
-		-DTPLG_SEQUENTIAL_BUILD="$TPLG_SEQUENTIAL_BUILD"
+		-DTPLG_SEQUENTIAL_BUILD="$TPLG_SEQUENTIAL_BUILD" \
+		-DBUILD_TEST_TOPOLOGIES="$BUILD_TEST_TOPOLOGIES"
 }
 
-update_sequential_build_option()
+update_build_options()
 {
 	cmake -S "$SOF_TOPOLOGY_REPO" -B "$BUILD_TPLG_DIR" \
-		-DTPLG_SEQUENTIAL_BUILD="$TPLG_SEQUENTIAL_BUILD" >/dev/null
+		-DTPLG_SEQUENTIAL_BUILD="$TPLG_SEQUENTIAL_BUILD" \
+		-DBUILD_TEST_TOPOLOGIES="$BUILD_TEST_TOPOLOGIES" >/dev/null
 }
 
 make_target()
@@ -103,6 +105,7 @@ main()
 	local DO_PACKAGE=false
 	local INSTALL_DIR=""
 	local TPLG_SEQUENTIAL_BUILD=OFF
+	local BUILD_TEST_TOPOLOGIES=OFF
 
 	if [ $# -eq 0 ]; then
 		BUILD_ALL=true
@@ -113,7 +116,7 @@ main()
 		T) DO_BUILD_topologies1=true ; DO_BUILD_topologies2=true ;;
 		X|1) DO_BUILD_topologies1=true ;;
 		Y|2) DO_BUILD_topologies2=true ;;
-		t) DO_BUILD_tests=true ;;
+		t) DO_BUILD_tests=true ; BUILD_TEST_TOPOLOGIES=ON ;;
 		s) TPLG_SEQUENTIAL_BUILD=ON ;;
 		A) DO_BUILD_alsa=true ;;
 		C) CMAKE_ONLY=true ;;
@@ -145,7 +148,7 @@ main()
 	if [ ! -e "$BUILD_TPLG_DIR/build.ninja" ] && [ ! -e "$BUILD_TPLG_DIR/Makefile" ]; then
 		reconfigure_build
 	else
-		update_sequential_build_option
+		update_build_options
 	fi
 
 	if "$BUILD_ALL"; then
