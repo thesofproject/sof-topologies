@@ -1,0 +1,70 @@
+---
+# SPDX-License-Identifier: BSD-3-Clause
+
+name: Topology Validator Kernel Schema
+
+# Checks that validator/schema/kernel_tokens.py still matches the SOF driver
+# token tables in the kernel. When this fails, rerun schema/gen_kernel_tokens.py
+# against a kernel tree and review validator rules against kernel changes.
+
+# yamllint disable-line rule:truthy
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  pull_request:
+    paths:
+      - 'validator/schema/**'
+      - 'validator/tests/**'
+      - '.github/workflows/tplg-validator-schema.yml'
+  push:
+    branches:
+      - 'main'
+    paths:
+      - 'validator/schema/**'
+      - 'validator/tests/**'
+      - '.github/workflows/tplg-validator-schema.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.event_name }}-\
+          ${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
+  cancel-in-progress: true
+
+jobs:
+  kernel-schema:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          filter: 'tree:0'
+          path: sof-topologies
+          persist-credentials: false
+
+      - name: Install Python test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install python3-construct python3-pytest
+
+      - name: Fetch SOF driver sources
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse \
+            --branch topic/sof-dev https://github.com/thesofproject/linux.git linux
+          git -C linux sparse-checkout set --no-cone \
+            /include/uapi/sound/ /sound/soc/sof/ /sound/soc/soc-topology.c
+
+      - name: Check kernel token schema
+        run: |
+          python3 sof-topologies/validator/schema/gen_kernel_tokens.py \
+            --kernel linux --check
+
+      - name: Run validator kernel schema integration test
+        env:
+          KERNEL_TREE: ${{ github.workspace }}/linux
+        run: |
+          pytest -v \
+            sof-topologies/validator/tests/test_integration.py \
+            -k test_kernel_schema_is_current

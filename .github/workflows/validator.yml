@@ -1,11 +1,12 @@
 ---
+# SPDX-License-Identifier: BSD-3-Clause
+
 name: SOF Topology Validator
 
 # yamllint disable-line rule:truthy
 on: [pull_request, push, workflow_dispatch, workflow_call]
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.event_name }}-\
@@ -15,10 +16,13 @@ concurrency:
 jobs:
   validator-unit-and-schema:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           path: sof-topologies
+          persist-credentials: false
 
       - name: Install Python test dependencies
         run: |
@@ -36,10 +40,13 @@ jobs:
 
   validator-integration:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           path: sof-topologies
+          persist-credentials: false
 
       - name: Install build dependencies
         run: |
@@ -61,7 +68,8 @@ jobs:
 
       - name: Build ALSA lib & utils (alsatplg)
         run: |
-          SOF_WORKSPACE="${GITHUB_WORKSPACE}" ./sof-topologies/scripts/build-alsa-tools.sh
+          SOF_WORKSPACE="${GITHUB_WORKSPACE}" \
+            ./sof-topologies/scripts/build-alsa-tools.sh
 
       - name: Run validator pytest suite (with alsatplg)
         env:
@@ -78,9 +86,12 @@ jobs:
             -DBUILD_TOPOLOGY2=ON \
             -DBUILD_DEV_TOPOLOGIES=ON \
             -DTPLG_VALIDATE=ON
-          cmake --build "${GITHUB_WORKSPACE}/build-validate" --target topologies2 -j"$(nproc)"
+          cmake --build "${GITHUB_WORKSPACE}/build-validate" \
+            --target topologies2 -j"$(nproc)"
           find "${GITHUB_WORKSPACE}/build-validate/topology2/production" \
                "${GITHUB_WORKSPACE}/build-validate/topology2/development" \
                -maxdepth 1 -name "*.tplg" -print0 \
-            | xargs -0 python3 "${GITHUB_WORKSPACE}/sof-topologies/validator/tplg_validate.py" \
-              --waivers "${GITHUB_WORKSPACE}/sof-topologies/validator/known-issues.txt"
+            | xargs -0 python3 \
+              "${GITHUB_WORKSPACE}/sof-topologies/validator/tplg_validate.py" \
+              --waivers \
+              "${GITHUB_WORKSPACE}/sof-topologies/validator/known-issues.txt"

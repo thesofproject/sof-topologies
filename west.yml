@@ -11,6 +11,7 @@
 #     `sof/west.yml` imports `alsa-lib` and `alsa-utils` from this file so the
 #     pinned ALSA commits are maintained in a single place.
 
+---
 manifest:
   version: "0.13"
 

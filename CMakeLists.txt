@@ -212,6 +212,11 @@ if(Python3_Interpreter_FOUND)
 			        "${CMAKE_CURRENT_BINARY_DIR}/topology2/production"
 			        "${CMAKE_CURRENT_BINARY_DIR}/topology2/production/ipc3"
 		)
+		add_test(
+			NAME validate_topology2_ipc3_pcm_parse
+			COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/tplgtool2.py"
+			        -d pcm -t "${CMAKE_CURRENT_BINARY_DIR}/topology2/production/ipc3" "*.tplg"
+		)
 		if(BUILD_DEV_TOPOLOGIES)
 			add_test(
 				NAME validate_topology2_dev
@@ -220,12 +225,31 @@ if(Python3_Interpreter_FOUND)
 			)
 		endif()
 	endif()
+	if(BUILD_TEST_TOPOLOGIES)
+		add_test(
+			NAME validate_test_topologies
+			COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/validate-tplg.py"
+			        "${CMAKE_CURRENT_BINARY_DIR}/test/topology"
+		)
+		add_test(
+			NAME validate_test_topologies_pcm_parse
+			COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/tplgtool2.py"
+			        -d pcm -t "${CMAKE_CURRENT_BINARY_DIR}/test/topology" "*.tplg"
+		)
+	endif()
 	execute_process(
 		COMMAND ${Python3_EXECUTABLE} -c "import construct"
 		RESULT_VARIABLE _validator_construct_ok
 		OUTPUT_QUIET ERROR_QUIET
 	)
 	if(_validator_construct_ok EQUAL 0)
+		if(BUILD_TOPOLOGY2)
+			add_test(
+				NAME validate_tplgtool2_ipc4_smoke
+				COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/tplgtool2.py"
+				        -d pcm "${CMAKE_CURRENT_BINARY_DIR}/topology2/production/sof-mtl-rt711-4ch.tplg"
+			)
+		endif()
 		execute_process(
 			COMMAND ${Python3_EXECUTABLE} -m pytest --version
 			RESULT_VARIABLE _validator_pytest_ok

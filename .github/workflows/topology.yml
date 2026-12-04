@@ -1,11 +1,12 @@
 ---
+# SPDX-License-Identifier: BSD-3-Clause
+
 name: SOF Topologies Build & Validation
 
 # yamllint disable-line rule:truthy
 on: [pull_request, push, workflow_dispatch, workflow_call]
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.event_name }}-\
@@ -15,10 +16,13 @@ concurrency:
 jobs:
   build-topologies:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           path: sof-topologies
+          persist-credentials: false
 
       - name: Install build dependencies
         run: |
@@ -40,7 +44,8 @@ jobs:
 
       - name: Build ALSA lib & utils (alsatplg)
         run: |
-          SOF_WORKSPACE="${GITHUB_WORKSPACE}" ./sof-topologies/scripts/build-alsa-tools.sh
+          SOF_WORKSPACE="${GITHUB_WORKSPACE}" \
+            ./sof-topologies/scripts/build-alsa-tools.sh
 
       - name: Build Topology1, Topology2 & Test Topologies
         env:
@@ -56,14 +61,16 @@ jobs:
 
       - name: Run Topology & Package Validation Suite
         run: |
-          ctest --test-dir "${GITHUB_WORKSPACE}/sof-topologies/build" --output-on-failure -V
+          ctest --test-dir "${GITHUB_WORKSPACE}/sof-topologies/build" \
+            --output-on-failure -V
 
       - name: Validate DEB Package System Install & Removal
         run: |
           sudo rm -rf /lib/firmware/intel/sof-tplg \
                       /lib/firmware/intel/sof-ipc4-tplg \
                       /lib/firmware/intel/sof-ace-tplg
-          sudo dpkg -i --force-overwrite "${GITHUB_WORKSPACE}/sof-topologies/build/"sof-topology_*_all.deb
+          sudo dpkg -i --force-overwrite \
+            "${GITHUB_WORKSPACE}/sof-topologies/build/"sof-topology_*_all.deb
           dpkg -s sof-topology
           sudo dpkg -V sof-topology
           ./sof-topologies/tools/validate-package.py \
@@ -80,7 +87,8 @@ jobs:
           sudo rm -rf /lib/firmware/intel/sof-tplg \
                       /lib/firmware/intel/sof-ipc4-tplg \
                       /lib/firmware/intel/sof-ace-tplg
-          sudo rpm --dbpath /var/lib/rpm -ivh --nodeps --replacefiles "${GITHUB_WORKSPACE}/sof-topologies/build/"sof-topology-*.noarch.rpm
+          sudo rpm --dbpath /var/lib/rpm -ivh --nodeps --replacefiles \
+            "${GITHUB_WORKSPACE}/sof-topologies/build/"sof-topology-*.noarch.rpm
           sudo rpm --dbpath /var/lib/rpm -qi sof-topology
           sudo rpm --dbpath /var/lib/rpm -V sof-topology
           ./sof-topologies/tools/validate-package.py \
@@ -92,9 +100,88 @@ jobs:
           test ! -e /lib/firmware/intel/sof-ipc4-tplg
           test ! -L /lib/firmware/intel/sof-ace-tplg
 
-      - name: Validate Install Script
+      - name: Validate DEV Component & Install Scripts
         run: |
-          ./sof-topologies/scripts/install-topology.sh --dest "${GITHUB_WORKSPACE}/stage/lib/firmware"
+          DESTDIR="${GITHUB_WORKSPACE}/stage-dev" cmake --install \
+            "${GITHUB_WORKSPACE}/sof-topologies/build" --component dev
+          test -n "$(find "${GITHUB_WORKSPACE}/stage-dev" -name '*.tplg' | head -n 1)"
+          ./sof-topologies/scripts/install-topology.sh \
+            --dest "${GITHUB_WORKSPACE}/stage/lib/firmware"
           test -d "${GITHUB_WORKSPACE}/stage/lib/firmware/intel/sof-tplg"
           test -d "${GITHUB_WORKSPACE}/stage/lib/firmware/intel/sof-ipc4-tplg"
           test -L "${GITHUB_WORKSPACE}/stage/lib/firmware/intel/sof-ace-tplg"
+          mkdir -p "${GITHUB_WORKSPACE}/sof/tools"
+          SOF_WORKSPACE="${GITHUB_WORKSPACE}" \
+            ./sof-topologies/scripts/build-topology.sh -T -t -L
+          test -d "${GITHUB_WORKSPACE}/sof/tools/build_tools/topology/topology1"
+          test -d "${GITHUB_WORKSPACE}/sof/tools/build_tools/topology/topology2"
+          test -d "${GITHUB_WORKSPACE}/sof/tools/build_tools/test/topology"
+
+  build-variants-and-makefile:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: sof-topologies
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install ninja-build cmake m4 \
+            automake autoconf libtool gettext libasound2-dev \
+            pkg-config python3-construct python3-pytest rpm cpio fakeroot
+
+      - name: Install autoconf 2.72
+        run: |
+          cd "${GITHUB_WORKSPACE}"
+          wget -q https://ftp.gnu.org/gnu/autoconf/autoconf-2.72.tar.gz
+          tar xf autoconf-2.72.tar.gz
+          cd autoconf-2.72
+          ./configure --prefix=/usr/local
+          make -j"$(nproc)"
+          sudo make install
+          hash -r
+
+      - name: Build ALSA lib & utils (alsatplg)
+        run: |
+          SOF_WORKSPACE="${GITHUB_WORKSPACE}" \
+            ./sof-topologies/scripts/build-alsa-tools.sh
+
+      - name: Test Makefile topology1-only variant (BUILD_TOPOLOGY2=OFF)
+        run: |
+          make -C "${GITHUB_WORKSPACE}/sof-topologies" \
+            BUILD_DIR="${GITHUB_WORKSPACE}/build-t1" \
+            CMAKE_ARGS="-DALSATPLG_CMD=${GITHUB_WORKSPACE}/tools/bin/alsatplg \
+                        -DBUILD_TOPOLOGY2=OFF" \
+            topology1
+          ctest --test-dir "${GITHUB_WORKSPACE}/build-t1" \
+            -R validate_topology1 --output-on-failure -V
+
+      - name: Test topology2-only variant (BUILD_TOPOLOGY1=OFF, BUILD_DEV_TOPOLOGIES=OFF)
+        run: |
+          make -C "${GITHUB_WORKSPACE}/sof-topologies" \
+            BUILD_DIR="${GITHUB_WORKSPACE}/build-t2-prod" \
+            CMAKE_ARGS="-DALSATPLG_CMD=${GITHUB_WORKSPACE}/tools/bin/alsatplg \
+                        -DBUILD_TOPOLOGY1=OFF -DBUILD_DEV_TOPOLOGIES=OFF \
+                        -DTPLG_VALIDATE=ON" \
+            topology2
+          ctest --test-dir "${GITHUB_WORKSPACE}/build-t2-prod" \
+            -R "validate_topology2|validate_tplgtool2" --output-on-failure -V
+
+      - name: Test Makefile check without dev topologies (BUILD_DEV_TOPOLOGIES=OFF)
+        run: |
+          make -C "${GITHUB_WORKSPACE}/sof-topologies" \
+            BUILD_DIR="${GITHUB_WORKSPACE}/build-prod-only" \
+            CMAKE_ARGS="-DALSATPLG_CMD=${GITHUB_WORKSPACE}/tools/bin/alsatplg \
+                        -DBUILD_DEV_TOPOLOGIES=OFF -DTPLG_VALIDATE=ON" \
+            check
+
+      - name: Test configure with all topologies disabled
+        run: |
+          cmake -GNinja -S "${GITHUB_WORKSPACE}/sof-topologies" \
+            -B "${GITHUB_WORKSPACE}/build-none" \
+            -DALSATPLG_CMD="${GITHUB_WORKSPACE}/tools/bin/alsatplg" \
+            -DBUILD_TOPOLOGY1=OFF -DBUILD_TOPOLOGY2=OFF
