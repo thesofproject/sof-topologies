@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Lines starting with '#' are comments.
+# Each line is a file pattern followed by one or more owners.
+# Order is important: the last matching pattern has the highest precedence.
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owners for everything in the repo
+*                               @lgirdwood @kv2019i @ujfalusi @dbaluta @bardliao
+
+# Legacy IPC3 topologies (topology1): owned by vendor platform maintainers
+/topology1/                     @thesofproject/amd @thesofproject/nxp @thesofproject/mediatek
+/topology1/platform/amd/        @thesofproject/amd
+/topology1/platform/imx/        @thesofproject/nxp
+/topology1/platform/mediatek/   @thesofproject/mediatek
+
+# IPC4 / topology2 and test topologies
+/topology2/                     @ujfalusi @bardliao
+/test/                          @ujfalusi @kv2019i
+
+# Topology validator and schema
+/validator/                     @kv2019i @ujfalusi
+
+# Build, packaging, scripts, manifests, and CI workflows
+/.github/                       @lgirdwood @dbaluta
+/cmake/                         @lgirdwood
+/scripts/                       @lgirdwood
+/tools/                         @lgirdwood
+/CMakeLists.txt                 @lgirdwood
+/Makefile                       @lgirdwood
+/west.yml                       @lgirdwood
