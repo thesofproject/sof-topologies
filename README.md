@@ -16,7 +16,7 @@ ALSA topology files describe the audio DSP graph (pipelines, widgets, routes, DA
 | [`test/topology/`](test/topology/) | Automated component, SSP, and DMIC test topology matrix (`tplg-build.sh`) |
 | [`include/kernel/abi.h`](include/kernel/abi.h) | Standalone SOF ABI version header used when generating topology manifests |
 | [`tools/`](tools/) | Topology developer tools: [`tplgtool2.py`](tools/tplgtool2.py) (binary `.tplg` parser/graph dumper) and [`pretty-macro.sh`](tools/pretty-macro.sh) |
-| [`scripts/`](scripts/) | Build (`build-topology.sh`), ALSA compiler setup (`build-alsa-tools.sh`), deployment (`install-topology.sh`), and `sof` synchronization (`sync-from-sof.sh`) scripts |
+| [`scripts/`](scripts/) | Build (`build-topology.sh`), ALSA compiler setup (`build-alsa-tools.sh`), deployment (`install-topology.sh`), and ABI header sync (`sync-from-sof.sh`) scripts |
 
 ---
 
@@ -86,16 +86,13 @@ make test
 
 ---
 
-## Synchronizing with `sof` During CI Transition
+## Synchronizing the Standalone ABI Header with `sof`
 
-While CI systems are transitioning from `sof/tools/topology` to `sof-topology`, use [`scripts/sync-from-sof.sh`](scripts/sync-from-sof.sh) to pull or push topology changes:
+When building topologies standalone (without a sibling `sof` checkout), CMake falls back to [`include/kernel/abi.h`](include/kernel/abi.h). Use [`scripts/sync-from-sof.sh`](scripts/sync-from-sof.sh) to check or update it from `sof/src/include/kernel/abi.h`:
 ```bash
-# Pull latest topology changes from ../sof into sof-topology:
-./scripts/sync-from-sof.sh --pull
-
-# Check whether sof-topology and ../sof are in sync (CI check):
+# Check whether include/kernel/abi.h matches ../sof/src/include/kernel/abi.h:
 ./scripts/sync-from-sof.sh --check
 
-# Push topology changes from sof-topology back to ../sof:
-./scripts/sync-from-sof.sh --push
+# Update include/kernel/abi.h from ../sof/src/include/kernel/abi.h:
+./scripts/sync-from-sof.sh --pull
 ```
